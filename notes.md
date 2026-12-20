@@ -25,7 +25,8 @@
 - orders: 23 delivered orders have date gaps (14 missing approval date, from Jan-Feb 2017; 8 missing delivery date, 6 from Jun-Jul 2018 and 2 from 2017 (May, Nov); 2 missing carrier date; 1 order is missing two dates). The gaps cluster by date, so they look like source recording gaps.
 - orders: of 1,359 orders with courier date before approval date, 242 differ by under 1 hour, 659 by 1 to 24 hours, 444 by 1 to 7 days, and 14 by over 7 days (max about 171 days).
 - orders: 23 delivered orders have a delivery date earlier than the courier date. Gaps range from 0 to 386 hours (about 16 days); 7 are 5 to 8 days. The purchase date is the earliest date in every case, so the courier date is the likely bad timestamp.
-- orders: 775 orders (about 0.78%) have no items. Status breakdown pending.
+- orders: 775 orders (about 0.78%) have no items: unavailable 603, canceled 164, created 5, invoiced 2, shipped 1. None is delivered, so no revenue is affected. One shipped order with no items is unexplained.
+- orders: 166 orders (0.17%) have a courier date before the purchase date. Estimated delivery is never before purchase. With the earlier findings, the courier date is the unreliable timestamp and is not used in any calculation.
 
 ## TO check later
 
