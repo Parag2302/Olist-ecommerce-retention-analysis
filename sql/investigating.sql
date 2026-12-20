@@ -77,5 +77,44 @@ where order_delivered_customer_date < order_delivered_carrier_date
 order by hours_early desc;
 
 
+-- Blank vs NULL categories: a blank text and a NULL behave differently, so count both
+select count(*) as blank_categories from products where product_category_name = '';
+select count(*) as null_categories from products where product_category_name is null;
+-- result: 610 blank, 0 NULL -> fixed in cleaning.sql
+
+
+-- Is review_id unique? A primary key must never repeat, so test before adding one
+select count(*) as total_rows, count(distinct review_id) as distinct_review_ids
+from order_reviews;
+-- result: 99,224 rows, 98,410 distinct (814 extra)
+
+-- Which review_ids repeat? The count says they repeat, not which ones
+select review_id, count(*) as times
+from order_reviews
+group by review_id
+having count(*) > 1
+order by times desc
+limit 5;
+-- result: the most repeated IDs appear 3 times
+
+-- Why do they repeat? Look at the rows of one repeated ID
+select review_id, order_id, review_score, review_creation_date
+from order_reviews
+where review_id = '1fb4ddc969e6bea80e38deec00393a6f';
+-- result: 3 rows, same score and date, 3 different orders
+
+-- Is the pair (review_id, order_id) unique? Test before using it as the primary key
+select count(*) as total_rows, count(distinct review_id, order_id) as distinct_pairs
+from order_reviews;
+-- result: 99,224 of 99,224 -> composite key (review_id, order_id)
+
+
+-- Is the purchase date always the earliest date? Courier and estimated dates were untested
+select count(*) as total_orders,
+       sum(order_delivered_carrier_date < order_purchase_timestamp) as carrier_before_purchase,
+       sum(order_estimated_delivery_date < order_purchase_timestamp) as estimate_before_purchase
+from orders;
+-- result: 99,441 orders, 166 courier before purchase (0.17%), 0 estimated before purchase
+-- decision: keep and flag, the courier date is already excluded from every calculation
 
 
