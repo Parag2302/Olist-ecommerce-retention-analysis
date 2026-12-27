@@ -118,3 +118,123 @@ from orders;
 -- decision: keep and flag, the courier date is already excluded from every calculation
 
 
+select count(*) as total_reviews,
+       count(distinct order_id) as orders_with_reviews,
+       count(*) - count(distinct order_id) as extra_reviews
+from order_reviews;
+
+
+
+select reviews_per_order, count(*) as orders
+from (select order_id, count(*) as reviews_per_order
+      from order_reviews group by order_id) t
+group by reviews_per_order order by reviews_per_order;
+
+
+select payment_type, count(*) as payments,
+       sum(payment_value = 0) as zero_value
+from order_payments
+group by payment_type order by payments desc;
+
+
+--  first CTE
+ 
+with item_totals as (
+  select order_id, sum(price + freight_value) as items_total
+  from order_items group by order_id
+),
+pay_totals as (
+  select order_id, sum(payment_value) as paid_total
+  from order_payments group by order_id
+)
+select count(*) as orders_compared,
+       sum(abs(i.items_total - p.paid_total) > 1) as mismatches_over_1
+from item_totals i join pay_totals p on p.order_id = i.order_id;
+
+-- second cte 
+
+with item_totals as (
+  select order_id, sum(price + freight_value) as items_total
+  from order_items group by order_id
+),
+pay_totals as (
+  select order_id, sum(payment_value) as paid_total
+  from order_payments group by order_id
+)
+select case when p.paid_total > i.items_total then 'paid more'
+            else 'paid less' end as direction,
+       count(*) as orders,
+       round(min(abs(i.items_total - p.paid_total)), 2) as min_gap,
+       round(avg(abs(i.items_total - p.paid_total)), 2) as avg_gap,
+       round(max(abs(i.items_total - p.paid_total)), 2) as max_gap
+from item_totals i join pay_totals p on p.order_id = i.order_id
+where abs(i.items_total - p.paid_total) > 1
+group by direction;
+
+
+select o.order_id, o.order_status
+from orders o
+join order_items oi on oi.order_id = o.order_id
+left join order_payments op on op.order_id = o.order_id
+where op.order_id is null
+group by o.order_id, o.order_status;
+
+
+select count(*) as customer_ids,
+       count(distinct customer_unique_id) as real_people,
+       count(*) - count(distinct customer_unique_id) as extra_ids
+from customers;
+
+
+select p.product_category_name, count(*) as products
+from products p
+left join category_translation t
+  on t.product_category_name = p.product_category_name
+where p.product_category_name is not null
+  and t.product_category_name is null
+group by p.product_category_name;
+
+
+select date_format(order_purchase_timestamp, '%Y-%m') as ym,
+  count(*) as orders
+from orders
+group by ym order by ym;
+
+
+select count(*) as items,
+  min(price) as min_price,
+  round(avg(price), 2) as avg_price,
+  max(price) as max_price,
+  sum(price = 0) as zero_price,
+  min(freight_value) as min_freight,
+  round(avg(freight_value), 2) as avg_freight,
+  max(freight_value) as max_freight
+from order_items;
+
+
+select oi.order_id, oi.price, oi.freight_value,
+       coalesce(t.product_category_name_english,
+                p.product_category_name, 'unknown') as category
+from order_items oi
+join products p on p.product_id = oi.product_id
+left join category_translation t
+  on t.product_category_name = p.product_category_name
+order by oi.price desc
+limit 10;
+
+
+select count(*) as rows_in_view,
+  count(distinct order_id) as distinct_orders
+from v_order_revenue;
+
+
+select sum(revenue) as total_revenue,
+       sum(freight) as total_freight,
+       count(*) as orders
+from v_order_revenue;
+
+
+
+select count(*) as people,
+  sum(delivered_orders) as orders
+from v_customer_orders;
