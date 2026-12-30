@@ -21,6 +21,8 @@
 - Skipped checks for items or payments with no order, and duplicates in customers, sellers and products, because primary and foreign keys make them impossible.
 - Two views in sql/view.sql: v_order_revenue (one row per delivered order) and v_customer_orders (one row per person, delivered orders only). Both live in the database, so any file can use them. Run order to rebuild: create-database, create-table, loading, cleaning, view.
 - 02_load_data.sql corrected to match the loaded database (length spelling, data/raw paths, order_reviews escaped by '' and nullif). Full re-run test on olist_test pending.
+- Never join order_items to order_payments directly: an order with several payment rows repeats each item and inflates revenue. Test: 13,813,828.71 against the correct 13,221,498.11, about 4.5% too high. Always reduce each table to one row per order (a view or CTE) before joining tables at different levels.
+- Month-by-month revenue trends use 2017-01 to 2018-08 (20 months). The three 2016 months (1, 265 and 1 delivered orders) are too thin, and 2018-09 and 2018-10 have no delivered orders. Monthly revenue (4.2) adds up to the control total 13,221,498.11.
 
 
 ## Data issues
@@ -44,9 +46,11 @@
 - delivered order bfbd0f9bdef84302105ad712db648a6c has items but no payment row. It still counts as revenue.
 - order_items: price min 0.85, avg 120.65, max 6,735.00, no zero prices. Freight min 0.00, avg 19.99, max 409.68 (0.00 is free shipping).
 - early retention hint: 96,478 delivered orders over 93,358 people leaves 3,120 extra orders by returning people, so at most 3,120 people repeat (an upper limit of about 3.3%, worked out by hand). The exact repeat rate comes in Phase 5.
+- Delivered revenue grows from 111,798 (2017-01) to a peak of 987,765 (2017-11), then holds at 826k to 978k a month in 2018. AOV stays between 124 and 149, so growth came from more orders, not bigger baskets. The 2017-11 spike is probably Black Friday, which this data does not confirm.
 
 
 ## TO check later
 
 - Row counts took 14 to 58 sec on small tables, likely cold disk reads. Measure with EXPLAIN in the indexing phase.
 - Slow queries to time (run three times) and EXPLAIN in Phase 6: the items-vs-payments CTE comparison (1 min 33 s), and selects from v_order_revenue (21 s to 1 min 33 s). Creating v_order_revenue took 31 s.
+- Slow queries: the fan-out test took 1 min 24 s and the monthly revenue query 1 min 42.8 s, because the view re-sums every item on each read. Measure with EXPLAIN in Phase 6.
